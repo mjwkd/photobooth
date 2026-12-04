@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { OverlapDial, OverlapRange } from './OverlapDial';
 import { ConcentricAvatar } from './ConcentricAvatar';
-import { Contact, MY_LOCATION } from '../types/good-call';
+import { Contact, MY_LOCATION, getOptimalCallSlots } from '../types/good-call';
 import { TimeApiResponse } from '../lib/timeapi';
 
 interface DesktopViewProps {
@@ -112,8 +112,28 @@ export function DesktopView({
 
   const isNight = (h: number) => h < 6 || h >= 22;
 
+  const formatHour12 = (h: number) => {
+    const norm = ((h % 24) + 24) % 24;
+    if (norm === 0) return '12:00 AM';
+    if (norm === 12) return '12:00 PM';
+    return norm > 12 ? `${norm - 12}:00 PM` : `${norm}:00 AM`;
+  };
+
+  const formatOverlapSummary = () => {
+    if (overlapRanges.length === 0) return 'No overlap today';
+    return overlapRanges
+      .map((r) => `${String(r.start).padStart(2, '0')}:00–${String(r.end).padStart(2, '0')}:00`)
+      .join(', ');
+  };
+
+  const isMyAwake = myHour >= MY_LOCATION.awakeStart && myHour < MY_LOCATION.awakeEnd;
+  const isTheirAwake = theirHour >= activeContact.awakeStart && theirHour < activeContact.awakeEnd;
+
   return (
-    <div className="w-full max-w-[1360px] mx-auto px-4 lg:px-8 py-6 flex flex-col gap-6 select-none font-mono">
+    <div
+      style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif" }}
+      className="w-full max-w-[1360px] mx-auto px-4 lg:px-8 py-6 flex flex-col gap-6 select-none"
+    >
       {/* Top Desktop Navigation & Brand Bar */}
       <header className="w-full bg-white rounded-3xl p-5 border border-[#E5E5E3] shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
         {/* Brand & Mission */}
@@ -171,8 +191,8 @@ export function DesktopView({
           {/* Hero Workspace Card */}
           <div className="w-full bg-white rounded-3xl p-6 lg:p-8 border border-[#E5E5E3] shadow-sm flex flex-col items-center gap-6 relative">
             {/* Contact Switcher Pills Bar */}
-            <div className="w-full flex items-center justify-between pb-4 border-b border-[#F0F0EE] gap-3">
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar flex-1 min-w-0">
+            <div className="w-full flex flex-wrap items-center justify-between pb-4 border-b border-[#F0F0EE] gap-3">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-[#6B6B6B] font-semibold mr-1 shrink-0">CONTACT:</span>
                 {contacts.map((contact) => {
                   const isSelected = contact.id === activeContact.id;
@@ -180,7 +200,7 @@ export function DesktopView({
                     <button
                       key={contact.id}
                       onClick={() => onSelectContact(contact.id)}
-                      className={`h-9 px-3.5 rounded-full flex items-center gap-2 text-xs font-semibold shrink-0 transition-all ${
+                      className={`h-9 px-3.5 rounded-full flex items-center gap-2 text-[13px] font-semibold shrink-0 transition-all ${
                         isSelected
                           ? 'bg-[#1A1A1A] text-white shadow-sm'
                           : 'bg-[#F2F2F0] text-[#1A1A1A] hover:bg-[#EAEAE8]'
@@ -202,7 +222,7 @@ export function DesktopView({
               </div>
 
               {/* Time Mode Quick Select */}
-              <div className="hidden sm:flex items-center gap-1 p-1 bg-[#F4F4F2] rounded-xl border border-[#E5E5E3] text-[11px] shrink-0">
+              <div className="hidden sm:flex items-center gap-1 p-1 bg-[#F4F4F2] rounded-xl border border-[#E5E5E3] font-mono text-[11px] shrink-0">
                 <button
                   onClick={() => setTimeMode('live')}
                   className={`px-2.5 py-1 rounded-lg font-semibold transition-colors flex items-center gap-1.5 ${
@@ -232,58 +252,77 @@ export function DesktopView({
             </div>
 
             {/* Dual Time Big Comparison Header */}
-            <div className="w-full grid grid-cols-2 gap-4 bg-[#FAF9F8] p-5 rounded-2xl border border-[#EEEEEC]">
+            <div className="w-full grid grid-cols-2 gap-4 bg-[#FAF9F8] p-5 rounded-[18px] border border-[#EEEEEC]">
               {/* Left Clock: YOU (New York) */}
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#6B6B6B]">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#BDBDBD]" />
-                  <span>OUTER · YOU</span>
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center flex-wrap gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#D12A8C]" />
+                  <span className="text-sm font-bold text-[#1A1A1A] tracking-[0.01em]">YOU</span>
+                  <span
+                    className={`font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                      isMyAwake ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#EAEAE8] text-[#6B6B6B]'
+                    }`}
+                  >
+                    {isMyAwake ? 'Awake' : 'Asleep'}
+                  </span>
                   {isNight(myHour) ? (
-                    <Moon size={13} className="text-[#6B6B6B]" />
+                    <Moon size={14} className="text-[#6B6B6B]" />
                   ) : (
-                    <Sun size={13} className="text-[#FF8C1A]" />
+                    <Sun size={14} className="text-[#FF8C1A]" />
                   )}
                 </div>
-                <div className="text-4xl lg:text-5xl font-bold tracking-tight text-[#1A1A1A]">
+                <div className="text-4xl lg:text-5xl font-bold tracking-[-0.035em] tabular-nums text-[#1A1A1A]">
                   {formatTime(myHour, myMinute)}
                 </div>
-                <div className="text-xs text-[#6B6B6B]">
+                <div className="text-[13px] font-medium text-[#555555]">
                   {MY_LOCATION.city}, {MY_LOCATION.country} · {myDay}
                 </div>
-                <div className="text-[11px] text-[#888888]">
-                  Awake window: 8:00 AM – 12:00 AM
+                <div className="text-[11.5px] text-[#888888]">
+                  Awake: {formatHour12(MY_LOCATION.awakeStart)} – {formatHour12(MY_LOCATION.awakeEnd)}
                 </div>
               </div>
 
-              {/* Right Clock: ACTIVE CONTACT (e.g. Seoul) */}
-              <div className="flex flex-col gap-1 border-l border-[#E5E5E3] pl-4">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#6B6B6B]">
+              {/* Right Clock: ACTIVE CONTACT */}
+              <div className="flex flex-col gap-1.5 border-l border-[#E5E5E3] pl-5">
+                <div className="flex items-center flex-wrap gap-2">
                   <span
                     className="w-2.5 h-2.5 rounded-full"
                     style={{ background: activeContact.avatar.tagColor }}
                   />
-                  <span>INNER · {activeContact.name.toUpperCase()}</span>
+                  <span className="text-sm font-bold text-[#1A1A1A] tracking-[0.01em]">
+                    {activeContact.name.toUpperCase()}
+                  </span>
+                  <span
+                    className={`font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                      isTheirAwake ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#EAEAE8] text-[#6B6B6B]'
+                    }`}
+                  >
+                    {isTheirAwake ? 'Awake' : 'Asleep'}
+                  </span>
                   {isNight(theirHour) ? (
-                    <Moon size={13} className="text-[#6B6B6B]" />
+                    <Moon size={14} className="text-[#6B6B6B]" />
                   ) : (
-                    <Sun size={13} className="text-[#FF8C1A]" />
+                    <Sun size={14} className="text-[#FF8C1A]" />
                   )}
                 </div>
-                <div className="text-4xl lg:text-5xl font-bold tracking-tight text-[#1A1A1A]">
+                <div className="text-4xl lg:text-5xl font-bold tracking-[-0.035em] tabular-nums text-[#1A1A1A]">
                   {formatTime(theirHour, theirMinute)}
                 </div>
-                <div className="text-xs text-[#6B6B6B]">
-                  {activeContact.city}, {activeContact.country} · {theirDay} · {offset >= 0 ? `+${offset}h` : `${offset}h`}
+                <div className="flex items-center flex-wrap gap-1.5 text-[13px] font-medium text-[#555555]">
+                  <span>{activeContact.city}, {activeContact.country} · {theirDay}</span>
+                  <span className="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded bg-[#ECECEA] text-[#3A3A3A]">
+                    {offset >= 0 ? `+${offset}h` : `${offset}h`}
+                  </span>
                 </div>
-                <div className="text-[11px] text-[#888888]">
-                  Awake window: 7:00 AM – 12:00 AM
+                <div className="text-[11.5px] text-[#888888]">
+                  Awake: {formatHour12(activeContact.awakeStart)} – {formatHour12(activeContact.awakeEnd)}
                 </div>
               </div>
             </div>
 
             {/* Overlap Status Banner */}
             <div
-              className={`w-full py-2.5 px-4 rounded-xl flex items-center justify-between text-xs font-semibold ${
+              className={`w-full py-2.5 px-4 rounded-xl flex items-center justify-between flex-wrap gap-2 text-xs font-semibold ${
                 overlapStatusInfo.isNow
                   ? 'bg-[#FFF0F8] text-[#D12A8C] border border-[#FFD9F0]'
                   : 'bg-[#F2F2F0] text-[#6B6B6B] border border-[#E5E5E3]'
@@ -299,11 +338,11 @@ export function DesktopView({
                 <span>{overlapStatusInfo.label}</span>
               </div>
               <span className="text-[11px] font-normal text-[#6B6B6B]">
-                Mutual Awake Window: 17:00 – 24:00 EST (07:00 – 14:00 KST)
+                Overlap (Your time): {formatOverlapSummary()}
               </span>
             </div>
 
-            {/* Hero Overlap Dial SVG (Expanded 400px Display) */}
+            {/* Hero Overlap Dial SVG */}
             <div className="py-2 flex items-center justify-center">
               <OverlapDial
                 myHour={myHour}
@@ -316,18 +355,27 @@ export function DesktopView({
             </div>
 
             {/* Dial Legend */}
-            <div className="flex items-center justify-center gap-6 text-[11px] text-[#6B6B6B] pt-1">
+            <div className="flex items-center justify-center flex-wrap gap-4 text-[11px] text-[#6B6B6B] pt-1">
               <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-[#F2F2F2] border border-[#D5D5D3]" />
-                <span>Outer Ring: You ({MY_LOCATION.city})</span>
+                <span className="w-2.5 h-2.5 rounded-full bg-[#D12A8C]" />
+                <span>You ({MY_LOCATION.city})</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-white border border-[#D5D5D3]" />
-                <span>Inner Disc: {activeContact.name} ({activeContact.city})</span>
+                <span
+                  className="w-2.5 h-2.5 rounded-full"
+                  style={{ background: activeContact.avatar.tagColor }}
+                />
+                <span>{activeContact.name} ({activeContact.city})</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded bg-[#FFD9F0] border border-[#FFB0DE]" />
-                <span>Pink Fan: Mutual Awake Overlap</span>
+                <span className="w-2.5 h-2.5 rounded bg-[#FFD9F0] border border-[#FFB0DE]" />
+                <span>Awake Overlap</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="w-3 h-1 rounded-full bg-[#FF5FBF]" />
+                <span>Hour</span>
+                <span className="w-3 h-0.5 rounded-full bg-[#1A1A1A] ml-1" />
+                <span>Min</span>
               </div>
             </div>
 
@@ -580,37 +628,36 @@ export function DesktopView({
                   Upcoming optimal call slots with {activeContact.name} ({activeContact.city})
                 </span>
                 <div className="flex flex-col gap-2">
-                  {[
-                    { day: 'Tonight (Fri)', my: '21:00 EST', their: '11:00 KST', tag: 'Recommended' },
-                    { day: 'Tomorrow (Sat)', my: '20:30 EST', their: '10:30 KST', tag: 'Weekend Prime' },
-                    { day: 'Sunday (Sun)', my: '21:00 EST', their: '11:00 KST', tag: 'Open Slot' },
-                    { day: 'Monday (Mon)', my: '21:30 EST', their: '11:30 KST', tag: 'Weekdays' },
-                  ].map((slot, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3 rounded-xl bg-[#FAF9F8] border border-[#EAEAEA] flex items-center justify-between text-xs"
-                    >
-                      <div className="flex flex-col">
-                        <span className="font-bold text-[#1A1A1A]">{slot.day}</span>
-                        <span className="text-[#6B6B6B]">
-                          {slot.my} ↔ {slot.their}
-                        </span>
+                  {(() => {
+                    const dynamicSlots = getOptimalCallSlots(overlapRanges, offset);
+                    const days = ['Today', 'Tomorrow', 'In 2 days', 'In 3 days'];
+                    return dynamicSlots.map((slot, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-xl bg-[#FAF9F8] border border-[#EAEAEA] flex items-center justify-between text-xs"
+                      >
+                        <div className="flex flex-col">
+                          <span className="font-bold text-[#1A1A1A]">{days[idx] || 'Upcoming'}</span>
+                          <span className="text-[#6B6B6B]">
+                            {slot.my} ({MY_LOCATION.city}) ↔ {slot.their} ({activeContact.city})
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-full bg-[#E8E8E6] text-[10px] text-[#444444] font-medium">
+                            {slot.dayTag}
+                          </span>
+                          <button
+                            onClick={() => {
+                              alert(`Booked ${days[idx] || 'slot'} at ${slot.my} with ${activeContact.name}!`);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-[#1A1A1A] text-white text-[11px] font-semibold hover:bg-[#333333]"
+                          >
+                            Reserve
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-full bg-[#E8E8E6] text-[10px] text-[#444444] font-medium">
-                          {slot.tag}
-                        </span>
-                        <button
-                          onClick={() => {
-                            alert(`Booked ${slot.day} at ${slot.my} with ${activeContact.name}!`);
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-[#1A1A1A] text-white text-[11px] font-semibold hover:bg-[#333333]"
-                        >
-                          Reserve
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    ));
+                  })()}
                 </div>
               </div>
             )}
@@ -666,23 +713,21 @@ export function DesktopView({
                 <div className="flex flex-col gap-2 font-mono text-[11px]">
                   <div className="bg-[#FAF9F8] p-2.5 rounded-xl border border-[#E5E5E3]">
                     <span className="text-[#888888] block text-[10px]">TIMEZONE: YOU</span>
-                    <span className="font-bold text-[#1A1A1A]">America/New_York (UTC-5)</span>
-                    <span className="text-[#6B6B6B] block">
-                      Endpoint: /api/time?timezone=America/New_York
+                    <span className="font-bold text-[#1A1A1A]">
+                      {myApiData?.timezone || MY_LOCATION.timeZone} ({myApiData?.utc_offset || `UTC${MY_LOCATION.utcOffset}`})
                     </span>
                     <span className="text-[#10B981] block font-semibold">
-                      Status: Active · Time: {formatTime(myHour, myMinute)}
+                      Source: {myApiData?.source || 'syncing'} · Time: {formatTime(myHour, myMinute)}
                     </span>
                   </div>
 
                   <div className="bg-[#FAF9F8] p-2.5 rounded-xl border border-[#E5E5E3]">
                     <span className="text-[#888888] block text-[10px]">TIMEZONE: {activeContact.name.toUpperCase()}</span>
-                    <span className="font-bold text-[#1A1A1A]">{activeContact.timeZone} (UTC+{activeContact.utcOffset})</span>
-                    <span className="text-[#6B6B6B] block">
-                      Endpoint: /api/time?timezone={activeContact.timeZone}
+                    <span className="font-bold text-[#1A1A1A]">
+                      {theirApiData?.timezone || activeContact.timeZone} ({theirApiData?.utc_offset || `UTC${activeContact.utcOffset >= 0 ? `+${activeContact.utcOffset}` : activeContact.utcOffset}`})
                     </span>
                     <span className="text-[#10B981] block font-semibold">
-                      Status: Active · Time: {formatTime(theirHour, theirMinute)}
+                      Source: {theirApiData?.source || 'syncing'} · Time: {formatTime(theirHour, theirMinute)}
                     </span>
                   </div>
 
@@ -779,22 +824,17 @@ export function DesktopView({
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              {[
-                { my: '18:00', their: '08:00', label: 'Early Evening (NY) / Morning' },
-                { my: '20:00', their: '10:00', label: 'Prime Overlap' },
-                { my: '21:00', their: '11:00', label: 'Recommended Peak' },
-                { my: '22:00', their: '12:00', label: 'Late Night' },
-              ].map((slot, idx) => (
+              {getOptimalCallSlots(overlapRanges, offset).map((slot, idx) => (
                 <button
                   key={idx}
                   onClick={() => {
-                    alert(`Call booked for ${slot.my} EST / ${slot.their} (${activeContact.city})!`);
+                    alert(`Call booked for ${slot.my} (${MY_LOCATION.city}) / ${slot.their} (${activeContact.city})!`);
                     setShowBookModal(false);
                   }}
                   className="p-3 rounded-2xl border border-[#E5E5E5] hover:border-[#1A1A1A] bg-white flex flex-col text-left text-xs transition-all"
                 >
                   <span className="font-bold text-[#1A1A1A]">
-                    {slot.my} (You) ↔ {slot.their} ({activeContact.city})
+                    {slot.my} ↔ {slot.their}
                   </span>
                   <span className="text-[#6B6B6B] text-[11px] mt-1">{slot.label}</span>
                 </button>

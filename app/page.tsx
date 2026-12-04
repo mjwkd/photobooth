@@ -42,9 +42,10 @@ export default function GoodCallApp() {
   const [activeContactId, setActiveContactId] = useState<string>('mom');
 
   // Time modes: 'live' (default: real New York time), 'mockup' (spec 21:10), 'custom' (scrubber)
+  const [mounted, setMounted] = useState(false);
   const [timeMode, setTimeMode] = useState<'live' | 'mockup' | 'custom'>('live');
-  const [customHour, setCustomHour] = useState<number>(() => getLiveNYTime().hour);
-  const [customMinute, setCustomMinute] = useState<number>(() => getLiveNYTime().minute);
+  const [customHour, setCustomHour] = useState<number>(21);
+  const [customMinute, setCustomMinute] = useState<number>(10);
 
   // TimeAPI.world data cache
   const [myApiData, setMyApiData] = useState<TimeApiResponse | null>(null);
@@ -58,8 +59,9 @@ export default function GoodCallApp() {
     return contacts.find((c) => c.id === activeContactId) || contacts[0];
   }, [contacts, activeContactId]);
 
-  // Screen size detection for smart initial view
+  // Screen size detection for smart initial view & mark client mount
   useEffect(() => {
+    setMounted(true);
     const handleResize = () => {
       if (window.innerWidth < 768) {
         setViewMode('mobile');
@@ -134,6 +136,10 @@ export default function GoodCallApp() {
 
   // Dynamic Day calculations
   const [myDay, theirDay] = useMemo(() => {
+    if (!mounted) {
+      const dayOffset = Math.floor((myHour * 60 + myMinute + offset * 60) / (24 * 60));
+      return ['Fri', dayOffset > 0 ? 'Sat' : dayOffset < 0 ? 'Thu' : 'Fri'];
+    }
     try {
       const now = new Date();
       const myFormatter = new Intl.DateTimeFormat('en-US', {
@@ -149,18 +155,10 @@ export default function GoodCallApp() {
       const dayOffset = Math.floor((myHour * 60 + myMinute + offset * 60) / (24 * 60));
       return ['Fri', dayOffset > 0 ? 'Sat' : dayOffset < 0 ? 'Thu' : 'Fri'];
     }
-  }, [activeContact.timeZone, myHour, myMinute, offset]);
+  }, [mounted, activeContact.timeZone, myHour, myMinute, offset]);
 
   // Overlap ranges
   const overlapRanges = useMemo<OverlapRange[]>(() => {
-    if (activeContact.id === 'mom') {
-      // Exact reference dial from spec: 17:00-24:00 and 08:00-09:00
-      return [
-        { start: 17, end: 24 },
-        { start: 8, end: 9 },
-      ];
-    }
-
     const myStart = MY_LOCATION.awakeStart;
     const myEnd = MY_LOCATION.awakeEnd;
     const theirStartInMyTime = ((activeContact.awakeStart - offset) % 24 + 24) % 24;
@@ -262,13 +260,35 @@ export default function GoodCallApp() {
   };
 
   const handleAddContact = (name: string, city: string) => {
+    const cityLookup: Record<string, { timeZone: string; utcOffset: number; country: string }> = {
+      tokyo: { timeZone: 'Asia/Tokyo', utcOffset: 9, country: 'Japan' },
+      seoul: { timeZone: 'Asia/Seoul', utcOffset: 9, country: 'South Korea' },
+      london: { timeZone: 'Europe/London', utcOffset: 0, country: 'UK' },
+      paris: { timeZone: 'Europe/Paris', utcOffset: 1, country: 'France' },
+      berlin: { timeZone: 'Europe/Berlin', utcOffset: 1, country: 'Germany' },
+      sydney: { timeZone: 'Australia/Sydney', utcOffset: 11, country: 'Australia' },
+      melbourne: { timeZone: 'Australia/Melbourne', utcOffset: 11, country: 'Australia' },
+      singapore: { timeZone: 'Asia/Singapore', utcOffset: 8, country: 'Singapore' },
+      taipei: { timeZone: 'Asia/Taipei', utcOffset: 8, country: 'Taiwan' },
+      hongkong: { timeZone: 'Asia/Hong_Kong', utcOffset: 8, country: 'Hong Kong' },
+      'hong kong': { timeZone: 'Asia/Hong_Kong', utcOffset: 8, country: 'Hong Kong' },
+      bangkok: { timeZone: 'Asia/Bangkok', utcOffset: 7, country: 'Thailand' },
+      dubai: { timeZone: 'Asia/Dubai', utcOffset: 4, country: 'UAE' },
+      'los angeles': { timeZone: 'America/Los_Angeles', utcOffset: -8, country: 'USA' },
+      'san francisco': { timeZone: 'America/Los_Angeles', utcOffset: -8, country: 'USA' },
+      chicago: { timeZone: 'America/Chicago', utcOffset: -6, country: 'USA' },
+      toronto: { timeZone: 'America/Toronto', utcOffset: -5, country: 'Canada' },
+      vancouver: { timeZone: 'America/Vancouver', utcOffset: -8, country: 'Canada' },
+    };
+
+    const matched = cityLookup[city.trim().toLowerCase()];
     const newContact: Contact = {
       id: `contact-${Date.now()}`,
       name,
       city,
-      country: 'Global',
-      timeZone: 'UTC',
-      utcOffset: 1,
+      country: matched?.country || 'Global',
+      timeZone: matched?.timeZone || 'UTC',
+      utcOffset: matched?.utcOffset ?? 0,
       awakeStart: 8,
       awakeEnd: 23,
       avatar: {

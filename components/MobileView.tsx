@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { OverlapDial, OverlapRange } from './OverlapDial';
 import { ConcentricAvatar } from './ConcentricAvatar';
-import { Contact, MY_LOCATION } from '../types/good-call';
+import { Contact, MY_LOCATION, getOptimalCallSlots } from '../types/good-call';
 
 interface MobileViewProps {
   contacts: Contact[];
@@ -76,6 +76,9 @@ export function MobileView({
     setShowAddModal(false);
   };
 
+  const isMyAwake = myHour >= MY_LOCATION.awakeStart && myHour < MY_LOCATION.awakeEnd;
+  const isTheirAwake = theirHour >= activeContact.awakeStart && theirHour < activeContact.awakeEnd;
+
   return (
     <div className="w-full flex justify-center py-2 md:py-6">
       {/* Primary iPhone Container — Exact 390×844 Layout Matching Mockup */}
@@ -86,13 +89,13 @@ export function MobileView({
           maxWidth: '390px',
           minHeight: '844px',
           boxSizing: 'border-box',
-          padding: '20px 20px 24px',
+          padding: '20px 20px 20px',
           background: '#FFFFFF',
           color: '#1A1A1A',
-          fontFamily: "'IBM Plex Mono', monospace",
+          fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
           display: 'flex',
           flexDirection: 'column',
-          gap: '14px',
+          gap: '12px',
           overflow: 'hidden',
         }}
         className="rounded-[40px] shadow-2xl border-[6px] border-[#1E1E1E] relative select-none"
@@ -101,10 +104,10 @@ export function MobileView({
         <div className="w-28 h-4 bg-[#1E1E1E] rounded-full mx-auto -mt-2.5 mb-1 hidden md:block" />
 
         {/* Header: Title + Live Badge + Add Button */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: '44px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: '40px' }}>
           <div className="flex items-center gap-2">
-            <span style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.16em' }}>GOOD CALL</span>
-            <span className="px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#059669] text-[10px] font-bold flex items-center gap-1">
+            <span style={{ fontSize: '14px', fontWeight: 700, letterSpacing: '-0.01em' }}>Good Call</span>
+            <span className="px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#059669] font-mono text-[10px] font-bold flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
               LIVE
             </span>
@@ -180,7 +183,7 @@ export function MobileView({
           })}
         </div>
 
-        {/* Overlap Dial (350px × 350px SVG) */}
+        {/* Overlap Dial */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <OverlapDial
             myHour={myHour}
@@ -188,63 +191,62 @@ export function MobileView({
             offset={offset}
             overlapRanges={overlapRanges}
             isDefaultStatic={isDefaultStatic}
-            size={350}
+            size={324}
           />
         </div>
 
-        {/* Dual Time Summary Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}>
-          {/* Left: OUTER · YOU */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span
-              style={{
-                fontSize: '11px',
-                letterSpacing: '0.08em',
-                color: '#6B6B6B',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-              }}
-            >
-              <span style={{ width: '10px', height: '10px', borderRadius: '5px', background: '#BDBDBD' }} />
-              OUTER · YOU
-            </span>
-            <span style={{ fontSize: '34px', fontWeight: 500, letterSpacing: '-0.03em', lineHeight: 1.1 }}>
+        {/* Dual Time Summary Cards */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' }}>
+          {/* Left: YOU */}
+          <div className="flex flex-col gap-1 bg-[#FAF9F8] rounded-2xl p-3 border border-[#EEEEEC]">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[13px] font-bold text-[#1A1A1A] flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#D12A8C]" />
+                YOU
+              </span>
+              <span
+                className={`font-mono text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full ${
+                  isMyAwake ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#EAEAE8] text-[#6B6B6B]'
+                }`}
+              >
+                {isMyAwake ? 'Awake' : 'Asleep'}
+              </span>
+            </div>
+            <span className="text-[34px] font-bold tracking-[-0.035em] leading-[1.08] tabular-nums text-[#1A1A1A]">
               {formatTime(myHour, myMinute)}
             </span>
-            <span style={{ fontSize: '12px', color: '#6B6B6B' }}>
+            <span className="text-xs text-[#6B6B6B] font-medium">
               {MY_LOCATION.city} · {myDay}
             </span>
           </div>
 
-          {/* Right: INNER · CONTACT */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span
-              style={{
-                fontSize: '11px',
-                letterSpacing: '0.08em',
-                color: '#6B6B6B',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-              }}
-            >
+          {/* Right: CONTACT */}
+          <div className="flex flex-col gap-1 bg-[#FAF9F8] rounded-2xl p-3 border border-[#EEEEEC]">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[13px] font-bold text-[#1A1A1A] flex items-center gap-1.5 truncate">
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ background: activeContact.avatar.tagColor }}
+                />
+                {activeContact.name.toUpperCase()}
+              </span>
               <span
-                style={{
-                  width: '10px',
-                  height: '10px',
-                  borderRadius: '5px',
-                  background: activeContact.avatar.tagColor,
-                }}
-              />
-              INNER · {activeContact.name.toUpperCase()}
-            </span>
-            <span style={{ fontSize: '34px', fontWeight: 500, letterSpacing: '-0.03em', lineHeight: 1.1 }}>
+                className={`font-mono text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${
+                  isTheirAwake ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#EAEAE8] text-[#6B6B6B]'
+                }`}
+              >
+                {isTheirAwake ? 'Awake' : 'Asleep'}
+              </span>
+            </div>
+            <span className="text-[34px] font-bold tracking-[-0.035em] leading-[1.08] tabular-nums text-[#1A1A1A]">
               {formatTime(theirHour, theirMinute)}
             </span>
-            <span style={{ fontSize: '12px', color: '#6B6B6B' }}>
-              {activeContact.city} · {theirDay} · {offset >= 0 ? `+${offset}h` : `${offset}h`}
-            </span>
+            <div className="flex items-center gap-1.5 text-xs text-[#6B6B6B] font-medium">
+              <span>{activeContact.city} · {theirDay}</span>
+              <span className="font-mono text-[10px] font-semibold px-1 py-0.5 rounded bg-[#ECECEA] text-[#3A3A3A]">
+                {offset >= 0 ? `+${offset}h` : `${offset}h`}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -477,16 +479,11 @@ export function MobileView({
               </div>
 
               <div className="flex flex-col gap-2 pt-1">
-                {[
-                  { my: '18:00', their: '08:00', label: 'Evening / Morning' },
-                  { my: '20:00', their: '10:00', label: 'Prime Overlap' },
-                  { my: '21:00', their: '11:00', label: 'Recommended' },
-                  { my: '22:00', their: '12:00', label: 'Late Night' },
-                ].map((slot, idx) => (
+                {getOptimalCallSlots(overlapRanges, offset).map((slot, idx) => (
                   <button
                     key={idx}
                     onClick={() => {
-                      alert(`Call invitation scheduled for ${slot.my} (NY) / ${slot.their} (${activeContact.city})!`);
+                      alert(`Call invitation scheduled for ${slot.my} (${MY_LOCATION.city}) / ${slot.their} (${activeContact.city})!`);
                       setShowBookModal(false);
                     }}
                     className="p-3 rounded-2xl border border-[#E5E5E5] hover:border-[#1A1A1A] bg-white flex items-center justify-between text-xs transition-all"
